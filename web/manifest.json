@@ -1,10 +1,10 @@
 {
-  "name": "SafeTrip Colombia",
-  "short_name": "SafeTrip",
+  "name": "Tranqui",
+  "short_name": "Tranqui",
   "description": "Safety map of Colombia for travelers, based on official crime data.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#1f2937",
-  "theme_color": "#1f2937",
-  "lang": "en"
+  "background_color": "#0b2530",
+  "theme_color": "#0b2530",
+  "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

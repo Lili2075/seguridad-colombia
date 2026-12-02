@@ -55,3 +55,16 @@ def test_municipio_tranquilo_es_verde():
         ["00003", 500_000, 150, 5, 1200, 4000],
     ]))
     assert df.set_index("cod_muni").loc["00001", "nivel"] == "verde"
+
+
+def test_ciudad_localidad_sin_reportes_queda_sin_datos():
+    from etl import ciudades
+    zonas = [
+        {"poblacion": 100_000, "casos": {"homicidio": 10, "lesiones": 200, "hurto_personas": 1000}},
+        {"poblacion": 100_000, "casos": {"homicidio": 40, "lesiones": 600, "hurto_personas": 5000}},
+        {"poblacion": 3_000, "casos": {"homicidio": 0, "lesiones": 0, "hurto_personas": 0}},
+    ]
+    ciudades._clasificar(zonas)
+    assert zonas[1]["nivel"] == "rojo"
+    assert zonas[1]["indice"] > zonas[0]["indice"]
+    assert zonas[2]["nivel"] == "sin_datos"

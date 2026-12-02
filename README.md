@@ -1,8 +1,9 @@
-# SafeTrip Colombia: mapa de seguridad para viajeros
+# Tranqui: mapa de seguridad para viajeros
 
-Mapa de semáforo (rojo, amarillo, verde) por municipio de Colombia, calculado con
-**datos oficiales** de la Policía Nacional, el DANE y MinTIC. Funciona en el navegador
-del computador y del celular, y usa el GPS para decirte en qué zona estás.
+Mapa de semáforo (rojo, amarillo, verde) por municipio de Colombia y por localidad en
+Bogotá, calculado con **datos oficiales** de la Policía Nacional, el DANE, MinTIC y la
+Secretaría de Seguridad de Bogotá. Funciona en computador y celular, en español, inglés,
+portugués y francés, y usa el GPS para decirte en qué zona estás.
 
 ```
 seguridad-colombia/
@@ -10,13 +11,15 @@ seguridad-colombia/
 │   ├── config.py         ← pesos, umbrales y fuentes (toda la metodología aquí)
 │   ├── fuentes.py        ← conexión a la API de datos.gov.co y al DANE
 │   ├── indice.py         ← cálculo del índice y del semáforo
-│   └── main.py           ← ejecuta todo el proceso
-├── web/                  ← la app (HTML + JavaScript + mapa Leaflet)
+│   ├── main.py           ← mapa nacional:  python -m etl.main
+│   └── ciudades.py       ← detalle de Bogotá por localidad:  python -m etl.ciudades
+├── web/                  ← la app Tranqui (HTML + JavaScript + mapa Leaflet)
 │   ├── index.html
-│   ├── app.js            ← mapa, GPS, búsqueda, panel de detalle
-│   ├── i18n.js           ← textos en inglés y español
-│   ├── styles.css        ← diseño, adaptado a celular
-│   └── data/municipios.json  ← generado por el ETL (lo que lee la app)
+│   ├── app.js            ← mapa, GPS, búsqueda, SOS, guía, pantalla Plus
+│   ├── i18n.js           ← textos en 4 idiomas (para agregar uno, copia el bloque "en")
+│   ├── config.js         ← beta gratis, lista de espera y precios
+│   ├── styles.css        ← colores de marca, adaptado a celular
+│   └── data/             ← generado por el ETL (lo que lee la app)
 ├── data/processed/       ← CSV de auditoría con todos los cálculos
 ├── tests/                ← pruebas automáticas del cálculo
 └── .vscode/              ← configuración lista para Visual Studio Code
@@ -232,6 +235,28 @@ Todo esto se ajusta en `etl/config.py`. Cada corrida guarda un CSV en
   parecer peores de lo que son frente a zonas rurales.
 
 ---
+
+## Tranqui: Parada 1 (en curso)
+
+Ya funciona:
+- **Marca Tranqui** (logo, colores, tipografía) y **4 idiomas** con selector.
+- **Bogotá por localidad** (función Plus, gratis durante la beta): datos del año en curso de la
+  Secretaría de Seguridad, comparados con el promedio de Bogotá. El GPS detecta la localidad exacta
+  (punto en polígono).
+- **SOS** (gratis): llamar al 123, compartir ubicación y **frases en español con audio**.
+- **Guía anti-estafas** por tipo de riesgo.
+- **Pantalla Plus** con precios y botón de lista de espera (ver `web/config.js`).
+
+Para activar la lista de espera: crea un formulario gratuito (Google Forms o Tally) y pega su
+enlace en `listaEsperaUrl` dentro de `web/config.js`.
+
+Falta para cobrar (necesita cuentas a tu nombre): **cuentas de usuario** (Supabase o Firebase) y
+**pasarela de pagos** (Wompi, Mercado Pago o PayU). Cuando estén, `betaPlusGratis` pasa a `false`.
+
+**Medellín:** los datos abiertos por barrio de MEData llegan solo hasta noviembre de 2023, así que no
+se publican. Para conseguir datos actualizados, envía un **derecho de petición** (Ley 1755 de 2015) a
+la Secretaría de Seguridad y Convivencia de Medellín pidiendo los hurtos y homicidios por barrio o con
+coordenadas, de los últimos 12 meses, en formato CSV.
 
 ## Siguientes pasos recomendados
 
