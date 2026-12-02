@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2937">
+  <title>SafeTrip Colombia</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <h1>SafeTrip <span>Colombia</span></h1>
+    <div class="buscar">
+      <input id="buscar" type="search" list="lista-municipios" autocomplete="off"
+             data-i18n-placeholder="search">
+      <datalist id="lista-municipios"></datalist>
+    </div>
+    <button id="btn-idioma" class="btn-sec" aria-label="Language">ES</button>
+  </header>
+
+  <main>
+    <div id="mapa" aria-label="Map"></div>
+
+    <button id="btn-ubicacion" class="btn-flotante" data-i18n="locate">Where am I?</button>
+
+    <section id="leyenda" class="tarjeta">
+      <label><input type="checkbox" data-nivel="rojo" checked> <i class="punto rojo"></i> <span data-i18n="rojo">High risk</span></label>
+      <label><input type="checkbox" data-nivel="amarillo" checked> <i class="punto amarillo"></i> <span data-i18n="amarillo">Caution</span></label>
+      <label><input type="checkbox" data-nivel="verde" checked> <i class="punto verde"></i> <span data-i18n="verde">Lower risk</span></label>
+      <button id="btn-info" class="enlace" data-i18n="about">How is this calculated?</button>
+    </section>
+
+    <section id="panel" class="tarjeta oculto" aria-live="polite"></section>
+  </main>
+
+  <dialog id="dlg-info">
+    <div id="info-contenido"></div>
+    <form method="dialog"><button class="btn-sec" data-i18n="close">Close</button></form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

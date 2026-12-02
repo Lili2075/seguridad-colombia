@@ -1,0 +1,57 @@
+"""Pruebas del cálculo del índice con datos inventados (no necesitan internet).
+
+Ejecutar:  python -m pytest
+"""
+import pandas as pd
+
+from etl import indice
+
+
+def _base(filas):
+    return pd.DataFrame(filas, columns=[
+        "cod_muni", "poblacion",
+        "casos_homicidio", "casos_secuestro", "casos_lesiones", "casos_hurto_personas",
+    ])
+
+
+def test_municipio_promedio_queda_en_1():
+    # Dos municipios idénticos: ambos son exactamente el promedio nacional.
+    df = indice.calcular(_base([
+        ["00001", 100_000, 25, 1, 180, 500],
+        ["00002", 100_000, 25, 1, 180, 500],
+    ]))
+    assert df["indice"].round(6).tolist() == [1.0, 1.0]
+    assert set(df["nivel"]) == {"amarillo"}
+
+
+def test_homicidio_alto_fuerza_rojo():
+    df = indice.calcular(_base([
+        ["00001", 1_000_000, 600, 0, 1000, 3000],   # 60 por 100 mil
+        ["00002", 1_000_000, 100, 10, 2000, 6000],
+        ["00003", 1_000_000, 100, 10, 2000, 6000],
+    ]))
+    fila = df.set_index("cod_muni").loc["00001"]
+    assert fila["nivel"] == "rojo"
+    assert "homicidio_alto" in fila["razones"]
+
+
+def test_pueblo_pequeno_no_se_dispara_por_un_caso():
+    # 1 homicidio en 1.500 habitantes = 67 por 100 mil "crudo",
+    # pero el suavizado lo acerca al promedio y NO debe quedar rojo.
+    df = indice.calcular(_base([
+        ["00001", 1_500, 1, 0, 2, 5],
+        ["00002", 2_000_000, 500, 20, 3600, 10000],
+    ]))
+    fila = df.set_index("cod_muni").loc["00001"]
+    assert fila["tasa_homicidio"] > 60
+    assert fila["nivel"] != "rojo"
+    assert bool(fila["baja_confianza"]) is True
+
+
+def test_municipio_tranquilo_es_verde():
+    df = indice.calcular(_base([
+        ["00001", 500_000, 5, 0, 200, 400],          # muy por debajo
+        ["00002", 500_000, 150, 5, 1200, 4000],
+        ["00003", 500_000, 150, 5, 1200, 4000],
+    ]))
+    assert df.set_index("cod_muni").loc["00001", "nivel"] == "verde"
