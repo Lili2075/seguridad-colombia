@@ -4,7 +4,8 @@
 const CFG = window.TRANQUI || {};
 const COLORES = { rojo: "#e0412f", amarillo: "#f2a516", verde: "#1e9e5a", sin_datos: "#8aa0a6" };
 const ZOOM_CIUDAD = 10;
-const BOGOTA = { cod: "11001", centro: [4.65, -74.1] };
+// Ciudades con detalle por zona (archivos en data/ciudades/, generados por python -m etl.ciudades)
+const CIUDADES = ["bogota", "bucaramanga"];
 
 function idiomaInicial() {
   try { const g = localStorage.getItem("idioma"); if (TEXTOS[g]) return g; } catch (e) {}
@@ -17,8 +18,7 @@ const estado = {
   meta: null,
   municipios: [],
   capas: { rojo: L.layerGroup(), amarillo: L.layerGroup(), verde: L.layerGroup() },
-  bogota: null,        // datos de localidades
-  capaBogota: null,    // capa Leaflet de localidades
+  ciudades: [],        // [{datos, capa, cod, centro}] ciudades con detalle por zona
   vista: null,         // qué muestra el panel: {tipo, dato}
   tab: "mapa",
   marcadorUsuario: null,
@@ -87,10 +87,11 @@ function dibujarMarcadores() {
   }
 }
 
-// --- Bogotá por localidad (Plus) ---
-function dibujarBogota() {
-  if (!estado.bogota || !plusVisible()) return;
-  estado.capaBogota = L.geoJSON(estado.bogota, {
+// --- Ciudades por zona: localidades de Bogotá, comunas de Bucaramanga (Plus) ---
+function dibujarCiudad(datos) {
+  if (!plusVisible()) return;
+  const ciudad = { datos, cod: datos.meta.cod_muni };
+  ciudad.capa = L.geoJSON(datos, {
     style: (f) => ({
       color: "#0b2530", weight: 1.2, fillColor: COLORES[f.properties.nivel],
       fillOpacity: f.properties.nivel === "sin_datos" ? 0.08 : 0.42,
@@ -98,28 +99,30 @@ function dibujarBogota() {
     }),
     onEachFeature: (f, capa) => {
       capa.bindTooltip(() => `${esc(f.properties.nombre)} · ${esc(t()[f.properties.nivel])}`, { sticky: true });
-      capa.on("click", () => mostrar({ tipo: "localidad", dato: f.properties }));
+      capa.on("click", () => mostrar({ tipo: "zona", dato: f.properties, ciudad }));
     },
   });
-  actualizarCapasPorZoom();
+  ciudad.centro = ciudad.capa.getBounds().getCenter();
+  estado.ciudades.push(ciudad);
 }
 
 function actualizarCapasPorZoom() {
   const cerca = mapa.getZoom() >= ZOOM_CIUDAD;
-  const enBogota = mapa.getBounds().pad(-0.2).contains(BOGOTA.centro) || mapa.getBounds().contains(BOGOTA.centro);
-  const bog = estado.municipios.find((m) => m.cod === BOGOTA.cod);
-  if (estado.capaBogota) {
+  let visible = null;
+  for (const c of estado.ciudades) {
+    const m = estado.municipios.find((x) => x.cod === c.cod);
     if (cerca) {
-      estado.capaBogota.addTo(mapa);
-      if (bog) estado.capas[bog.nivel].removeLayer(bog.marcador);
+      c.capa.addTo(mapa);
+      if (m) estado.capas[m.nivel].removeLayer(m.marcador);
     } else {
-      estado.capaBogota.remove();
-      if (bog && !estado.capas[bog.nivel].hasLayer(bog.marcador)) estado.capas[bog.nivel].addLayer(bog.marcador);
+      c.capa.remove();
+      if (m && !estado.capas[m.nivel].hasLayer(m.marcador)) estado.capas[m.nivel].addLayer(m.marcador);
     }
+    if (mapa.getBounds().contains(c.centro)) visible = c;
   }
   const pista = document.getElementById("pista");
-  if (estado.capaBogota && cerca && enBogota) pista.textContent = t().plusBeta;
-  else if (estado.capaBogota && !cerca && mapa.getZoom() >= 8 && enBogota) pista.textContent = t().zoomHint;
+  if (visible && cerca) pista.textContent = t().plusBeta;
+  else if (visible && mapa.getZoom() >= 8) pista.textContent = t().zoomHint(visible.datos.meta.corto);
   else pista.textContent = "";
 }
 mapa.on("zoomend moveend", actualizarCapasPorZoom);
@@ -145,25 +148,32 @@ function htmlMunicipio(m, prefijo) {
     ${razones}${m.baja_confianza ? `<div class="aviso">${esc(tx.lowConfidence)}</div>` : ""}
     <table><thead><tr><th>${esc(tx.crime)}</th><th class="num">${esc(tx.cases)}</th><th class="num">${esc(tx.rate)}</th><th class="num">${esc(tx.national)}</th></tr></thead>
     <tbody>${filasDelitos(m.casos, m.tasas, meta.tasas_nacionales, Object.keys(meta.delitos))}</tbody></table>
-    ${m.cod === BOGOTA.cod && estado.capaBogota ? `<p><button class="enlace" data-zoom-bogota>${esc(tx.zoomHint)} →</button></p>` : ""}
+    ${estado.ciudades.some((c) => c.cod === m.cod) ? `<p><button class="enlace" data-zoom-ciudad="${esc(m.cod)}">${esc(tx.zoomHint(titulo(m.nombre)))} →</button></p>` : ""}
     <p class="pie">${esc(tx.period(meta.periodo.desde, meta.periodo.hasta))}<br>${esc(tx.source)}</p>`;
 }
 
-function htmlLocalidad(p, prefijo) {
-  const tx = t(), meta = estado.bogota.meta;
+const mesAnio = (iso) => { const [a, m] = iso.split("-").map(Number); return `${mes(a, m)} ${a}`; };
+
+function htmlZona(p, ciudad, prefijo) {
+  const tx = t(), meta = ciudad.datos.meta, nombreCiudad = meta.corto;
   const claves = Object.keys(p.casos);
-  const feats = estado.bogota.features.map((f) => f.properties);
+  const feats = ciudad.datos.features.map((f) => f.properties);
   const pob = feats.reduce((s, f) => s + f.poblacion, 0);
   const ref = Object.fromEntries(claves.map((k) => [k, feats.reduce((s, f) => s + f.casos[k], 0) / pob * 100000]));
+  const periodo = meta.periodo ? `${mesAnio(meta.periodo.desde)} – ${mesAnio(meta.periodo.hasta)}` : periodoMeses(meta.anio, meta.mes_fin);
+  const barrios = (p.barrios_top || []).length
+    ? `<h3>${esc(tx.topBarrios)}</h3><ol class="barrios">${p.barrios_top.map(([b, n]) => `<li>${esc(b)} <small>(${fmt(n)})</small></li>`).join("")}</ol>` : "";
   return `${prefijo || ""}
-    <div class="panel-cab"><div><h2>${esc(p.nombre)}</h2><small>Bogotá D.C. · <span class="etiqueta-plus">${esc(tx.plusBeta)}</span></small></div>
+    <div class="panel-cab"><div><h2>${esc(p.nombre)}</h2><small>${esc(meta.ciudad)} · <span class="etiqueta-plus">${esc(tx.plusBeta)}</span></small></div>
       <button class="cerrar" data-cerrar aria-label="${esc(tx.close)}">×</button></div>
     ${insignia(p.nivel)}
-    ${p.nivel === "sin_datos" ? "" : `<p class="resumen">${tx.timesCity(fmt(p.indice, 2), "Bogotá")}<br>
+    ${p.nivel === "sin_datos" ? "" : `<p class="resumen">${tx.timesCity(fmt(p.indice, 2), esc(nombreCiudad))}<br>
       ${esc(tx.mainRisk)}: <b>${esc(tx.crimes[p.riesgo_principal])}</b><br>${esc(tx.population)}: ${fmt(p.poblacion)}</p>`}
-    <table><thead><tr><th>${esc(tx.crime)}</th><th class="num">${esc(tx.cases)}</th><th class="num">${esc(tx.rate)}</th><th class="num">Bogotá</th></tr></thead>
+    ${p.noche_pct != null ? `<div class="aviso">🌙 ${esc(tx.night(p.noche_pct))}</div>` : ""}
+    <table><thead><tr><th>${esc(tx.crime)}</th><th class="num">${esc(tx.cases)}</th><th class="num">${esc(tx.rate)}</th><th class="num">${esc(nombreCiudad)}</th></tr></thead>
     <tbody>${filasDelitos(p.casos, p.tasas, ref, claves)}</tbody></table>
-    <p class="pie">${esc(tx.periodCity(periodoMeses(meta.anio, meta.mes_fin)))}<br>${meta.fuentes.map(esc).join("<br>")}</p>`;
+    ${barrios}
+    <p class="pie">${esc(tx.periodCity(periodo))}<br>${meta.fuentes.map(esc).join("<br>")}</p>`;
 }
 
 function htmlSOS() {
@@ -210,7 +220,7 @@ function mostrar(vista) {
   const v = vista;
   panel.innerHTML =
     v.tipo === "municipio" ? htmlMunicipio(v.dato, v.prefijo) :
-    v.tipo === "localidad" ? htmlLocalidad(v.dato, v.prefijo) :
+    v.tipo === "zona" ? htmlZona(v.dato, v.ciudad, v.prefijo) :
     v.tipo === "sos" ? htmlSOS() : v.tipo === "guia" ? htmlGuia() : htmlPlus();
   panel.classList.remove("oculto");
   panel.scrollTop = 0;
@@ -258,9 +268,11 @@ async function ubicarme() {
     estado.marcadorUsuario = L.circleMarker([pos.lat, pos.lon], { radius: 8, color: "#fff", weight: 3, fillColor: "#0a7c78", fillOpacity: 1 }).addTo(mapa);
     mapa.flyTo([pos.lat, pos.lon], 12);
     const prefijo = `<small>${esc(t().youAreIn)}</small>`;
-    // ¿Está dentro de una localidad de Bogotá? (punto en polígono, exacto)
-    const loc = estado.capaBogota && estado.bogota.features.find((f) => dentro(pos.lon, pos.lat, f.geometry));
-    if (loc) return mostrar({ tipo: "localidad", dato: loc.properties, prefijo });
+    // ¿Está dentro de una zona de una ciudad con detalle? (punto en polígono, exacto)
+    for (const ciudad of estado.ciudades) {
+      const zona = ciudad.datos.features.find((f) => dentro(pos.lon, pos.lat, f.geometry));
+      if (zona) return mostrar({ tipo: "zona", dato: zona.properties, ciudad, prefijo });
+    }
     const { municipio, km } = masCercano(pos);
     const aviso = km > 60 ? `<div class="aviso">${esc(t().geoOutside)}</div>` : "";
     mostrar({ tipo: "municipio", dato: municipio, prefijo: aviso + prefijo });
@@ -330,14 +342,17 @@ function aplicarIdioma() {
 
 // --- Eventos (delegados) ---
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-tab],[data-cerrar],[data-hablar],[data-compartir],[data-zoom-bogota]");
+  const b = e.target.closest("[data-tab],[data-cerrar],[data-hablar],[data-compartir],[data-zoom-ciudad]");
   if (!b) return;
   if (b.dataset.tab) {
     if (b.dataset.tab === "mapa") cerrarPanel(); else mostrar({ tipo: b.dataset.tab });
   } else if (b.hasAttribute("data-cerrar")) cerrarPanel();
   else if (b.dataset.hablar !== undefined) hablar(+b.dataset.hablar);
   else if (b.hasAttribute("data-compartir")) compartirUbicacion();
-  else if (b.hasAttribute("data-zoom-bogota")) { mapa.flyTo(BOGOTA.centro, 11, { duration: 0.8 }); cerrarPanel(); }
+  else if (b.dataset.zoomCiudad) {
+    const c = estado.ciudades.find((x) => x.cod === b.dataset.zoomCiudad);
+    if (c) { mapa.flyToBounds(c.capa.getBounds(), { duration: 0.8 }); cerrarPanel(); }
+  }
 });
 document.getElementById("sel-idioma").addEventListener("change", (e) => {
   estado.idioma = e.target.value;
@@ -357,10 +372,12 @@ async function iniciar() {
   estado.municipios.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
   dibujarMarcadores();
   configurarBusqueda();
-  try {
-    estado.bogota = await (await fetch("data/ciudades/bogota.json")).json();
-    dibujarBogota();
-  } catch (e) { console.warn("Sin datos de Bogotá", e); }
+  for (const archivo of CIUDADES) {
+    try {
+      dibujarCiudad(await (await fetch(`data/ciudades/${archivo}.json`)).json());
+    } catch (e) { console.warn(`Sin datos de ${archivo}`, e); }
+  }
+  actualizarCapasPorZoom();
   aplicarIdioma();
 }
 

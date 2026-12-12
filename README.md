@@ -12,7 +12,8 @@ seguridad-colombia/
 │   ├── fuentes.py        ← conexión a la API de datos.gov.co y al DANE
 │   ├── indice.py         ← cálculo del índice y del semáforo
 │   ├── main.py           ← mapa nacional:  python -m etl.main
-│   └── ciudades.py       ← detalle de Bogotá por localidad:  python -m etl.ciudades
+│   ├── ciudades.py       ← detalle por zona (Bogotá, Bucaramanga):  python -m etl.ciudades
+│   └── limites_osm.py    ← baja una vez los límites de comunas:  python -m etl.limites_osm
 ├── web/                  ← la app Tranqui (HTML + JavaScript + mapa Leaflet)
 │   ├── index.html
 │   ├── app.js            ← mapa, GPS, búsqueda, SOS, guía, pantalla Plus
@@ -205,6 +206,8 @@ Documentación oficial de SoQL: https://dev.socrata.com/docs/queries/
 | Hurto a personas | `4rxi-8m8d` | MinDefensa / Policía | fecha_hecho, cod_muni, cantidad |
 | Coordenadas municipios | `kqut-4h4r` | MinTIC (DIVIPOLA) | divipola_municipio, latitud, longitud |
 | Población | Excel del DANE | DANE, proyecciones 2020‑2035 | MPIO, AÑO, Población |
+| Delitos Bucaramanga | `x46e-abhz` | Alcaldía de Bucaramanga | fecha_hecho, num_com, barrios_hecho, rango_horario, delito_solo |
+| Población Bucaramanga | `kn95-8dei` | Alcaldía de Bucaramanga | a_o, comunas_poligonos, barrio_poligono, personas |
 
 Ficha de cada dataset: `https://www.datos.gov.co/d/<ID>`. Los datos de delitos se
 actualizan cada mes; vuelve a correr el ETL una vez al mes.
@@ -228,7 +231,8 @@ Todo esto se ajusta en `etl/config.py`. Cada corrida guarda un CSV en
 `data/processed/` con todos los números, para auditar o explicar cualquier color.
 
 ### Limitaciones conocidas (dilas en la app)
-- **Nivel municipal:** Bogotá o Medellín tienen un solo color aunque haya barrios muy distintos.
+- **Nivel municipal:** salvo Bogotá (por localidad) y Bucaramanga (por comuna), cada ciudad tiene
+  un solo color aunque haya barrios muy distintos.
 - **GPS aproximado:** hoy el GPS busca el centro de municipio más cercano. Cerca de un
   límite puede mostrar el municipio vecino (ej. sur de Medellín → Itagüí).
 - **Subregistro:** muchos hurtos no se denuncian. Las ciudades con más denuncias pueden
@@ -243,6 +247,9 @@ Ya funciona:
 - **Bogotá por localidad** (función Plus, gratis durante la beta): datos del año en curso de la
   Secretaría de Seguridad, comparados con el promedio de Bogotá. El GPS detecta la localidad exacta
   (punto en polígono).
+- **Bucaramanga por comuna** (Plus, gratis en beta): delitos de los últimos 12 meses de la Alcaldía,
+  población por comuna y límites de OpenStreetMap (guardados en `data/geo/`). Cada comuna muestra
+  además **qué parte de los delitos ocurre de noche** y los **3 barrios con más denuncias**.
 - **SOS** (gratis): llamar al 123, compartir ubicación y **frases en español con audio**.
 - **Guía anti-estafas** por tipo de riesgo.
 - **Pantalla Plus** con precios y botón de lista de espera (ver `web/config.js`).
@@ -262,8 +269,9 @@ coordenadas, de los últimos 12 meses, en formato CSV.
 
 1. **Polígonos municipales del DANE (MGN)** para pintar áreas en vez de círculos y para
    que el GPS sepa exactamente en qué municipio estás (punto en polígono).
-2. **Barrios en grandes ciudades:** Medellín (MEData, con latitud y longitud por hecho) y
-   Bogotá (Datos Abiertos Bogotá, por localidad y UPZ).
+2. **Más ciudades por zona:** Medellín, Cali, Barranquilla, Cartagena y Santa Marta no publican
+   datos actuales por barrio. Se piden con los derechos de petición de la carpeta `documentos/`.
+   Cuando lleguen, se agrega una función por ciudad en `etl/ciudades.py`, igual que Bucaramanga.
 3. **Capa de advertencias de viaje** (EE. UU., Reino Unido, Canadá) y **Alertas Tempranas**
    de la Defensoría del Pueblo para zonas rurales.
 4. **App nativa** (Play Store y App Store): envolver esta web con Capacitor, o migrar a

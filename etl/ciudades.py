@@ -7,6 +7,10 @@ Bogotá: delitos por localidad de la Secretaría de Seguridad (OAIEE, datos del 
 curso) + población por localidad de la Secretaría de Planeación. Se calcula el mismo
 índice que a nivel nacional, pero comparando cada localidad con el promedio de Bogotá.
 
+Bucaramanga: delitos por comuna y barrio de la Alcaldía (datos.gov.co x46e-abhz, con hora
+del hecho) + proyección de población por comuna (kn95-8dei) + límites de comunas de
+OpenStreetMap guardados en data/geo/ (python -m etl.limites_osm). Últimos 12 meses completos.
+
 Medellín: los datos abiertos por barrio (MEData) solo llegan hasta noviembre de 2023,
 así que no se publican hasta conseguir datos actualizados (ver README).
 """
@@ -16,11 +20,12 @@ import csv
 import io
 import json
 from collections import defaultdict
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 
 import requests
 
-from . import config
+from . import config, fuentes
 
 SESION = requests.Session()
 SESION.headers["User-Agent"] = "tranqui-etl/1.0"
@@ -84,6 +89,8 @@ def bogota() -> dict:
         "type": "FeatureCollection",
         "meta": {
             "ciudad": "Bogotá D.C.",
+            "corto": "Bogotá",
+            "cod_muni": "11001",
             "unidad": "localidad",
             "anio": anio,
             "mes_fin": meses,  # datos de enero hasta este mes (1-12); la app lo traduce
@@ -99,6 +106,103 @@ def bogota() -> dict:
             "geometry": z["geometry"],
             "properties": {k: z[k] for k in ("cod", "nombre", "poblacion", "casos", "tasas",
                                               "indice", "nivel", "riesgo_principal")},
+        } for z in zonas],
+    }
+
+
+# --- Bucaramanga ---
+BGA_DELITOS = "x46e-abhz"
+BGA_POBLACION = "kn95-8dei"
+DELITOS_BGA = {  # delito_solo en la fuente -> delito del índice
+    "HOMICIDIO": "homicidio", "FEMINICIDIO": "homicidio",
+    "LESIONES PERSONALES": "lesiones", "HURTO PERSONAS": "hurto_personas",
+}
+HORAS_NOCHE = set(range(18, 24)) | set(range(1, 6))  # 6 p. m. a 6 a. m.; la hora 0 se omite
+# porque muchos registros sin hora conocida quedan anotados a las 00:00.
+
+
+def _num(texto) -> int:
+    return int(float(str(texto or "0").replace(",", "")))
+
+
+def bucaramanga() -> dict:
+    hasta = fuentes.ultima_fecha(BGA_DELITOS)
+    # Último mes completo: si el dato más reciente no es fin de mes, se recorta al mes anterior
+    if (hasta + timedelta(days=1)).day != 1:
+        hasta = hasta.replace(day=1) - timedelta(days=1)
+    desde = (hasta.replace(day=1) - timedelta(days=330)).replace(day=1)  # 12 meses
+    lista = ", ".join(f"'{d}'" for d in DELITOS_BGA)
+    donde = (f"fecha_hecho between '{desde.isoformat()}T00:00:00' and '{hasta.isoformat()}T23:59:59' "
+             f"and delito_solo in ({lista})")
+    total = "sum(cantidad_unica::number) as n"
+
+    casos: dict[str, dict[str, int]] = defaultdict(lambda: {d: 0 for d in PESOS})
+    for f in fuentes.socrata(BGA_DELITOS, {"$select": f"num_com, delito_solo, {total}",
+                                           "$where": donde, "$group": "num_com, delito_solo"}):
+        casos[str(f.get("num_com", "")).zfill(2)][DELITOS_BGA[f["delito_solo"]]] += _num(f["n"])
+
+    noche, con_hora = defaultdict(int), defaultdict(int)
+    for f in fuentes.socrata(BGA_DELITOS, {"$select": f"num_com, rango_horario_orden, {total}",
+                                           "$where": donde, "$group": "num_com, rango_horario_orden"}):
+        hora = _num(f.get("rango_horario_orden"))
+        if hora == 0:
+            continue
+        cod = str(f.get("num_com", "")).zfill(2)
+        con_hora[cod] += _num(f["n"])
+        if hora in HORAS_NOCHE:
+            noche[cod] += _num(f["n"])
+
+    barrios: dict[str, list] = defaultdict(list)
+    for f in fuentes.socrata(BGA_DELITOS, {"$select": f"num_com, barrios_hecho, {total}",
+                                           "$where": donde, "$group": "num_com, barrios_hecho",
+                                           "$order": "n desc"}):
+        nombre = (f.get("barrios_hecho") or "").strip()
+        cod = str(f.get("num_com", "")).zfill(2)
+        if nombre and nombre not in ("NO DISPONIBLE", "BUCARAMANGA") and len(barrios[cod]) < 3:
+            barrios[cod].append([nombre.title(), _num(f["n"])])
+
+    # Población: proyección más reciente por comuna ("01. NORTE" -> "01")
+    filas = fuentes.socrata(BGA_POBLACION, {"$limit": 5000})
+    anio_pob = max(f["a_o"] for f in filas)
+    poblacion: dict[str, int] = defaultdict(int)
+    for f in filas:
+        m = re.match(r"(\d+)\.", f.get("comunas_poligonos", ""))
+        if f["a_o"] == anio_pob and m:
+            poblacion[m.group(1).zfill(2)] += _num(f.get("personas"))
+
+    limites = json.loads((config.RAIZ / "data" / "geo" / "bucaramanga_comunas.geojson").read_text(encoding="utf-8"))
+    zonas = []
+    for f in limites["features"]:
+        cod = f["properties"]["cod"]
+        if not poblacion.get(cod):
+            continue
+        zonas.append({"cod": cod, "nombre": f["properties"]["nombre"], "poblacion": poblacion[cod],
+                      "casos": casos[cod], "geometry": f["geometry"],
+                      "noche_pct": round(100 * noche[cod] / con_hora[cod]) if con_hora[cod] >= 30 else None,
+                      "barrios_top": barrios[cod]})
+    _clasificar(zonas)
+
+    return {
+        "type": "FeatureCollection",
+        "meta": {
+            "ciudad": "Bucaramanga",
+            "corto": "Bucaramanga",
+            "cod_muni": "68001",
+            "unidad": "comuna",
+            "periodo": {"desde": desde.isoformat(), "hasta": hasta.isoformat()},
+            "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "fuentes": [
+                "Alcaldía de Bucaramanga - Información delictiva (datos.gov.co)",
+                f"Alcaldía de Bucaramanga - Proyección de población por comuna {anio_pob}",
+                "Límites de comunas: © colaboradores de OpenStreetMap",
+            ],
+            "pesos": PESOS,
+        },
+        "features": [{
+            "type": "Feature",
+            "geometry": z["geometry"],
+            "properties": {k: z[k] for k in ("cod", "nombre", "poblacion", "casos", "tasas", "indice",
+                                              "nivel", "riesgo_principal", "noche_pct", "barrios_top")},
         } for z in zonas],
     }
 
@@ -126,14 +230,15 @@ def _clasificar(zonas: list[dict]) -> None:
 def main() -> None:
     salida = config.RAIZ / "web" / "data" / "ciudades"
     salida.mkdir(parents=True, exist_ok=True)
-    print("Bogotá: descargando localidades y población...")
-    datos = bogota()
-    (salida / "bogota.json").write_text(json.dumps(datos, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    conteo = defaultdict(int)
-    for f in datos["features"]:
-        conteo[f["properties"]["nivel"]] += 1
-    m = datos["meta"]
-    print(f"  {len(datos['features'])} localidades | {dict(conteo)} | {m['anio']}, meses 1 a {m['mes_fin']}")
+    for clave, funcion in (("bogota", bogota), ("bucaramanga", bucaramanga)):
+        print(f"{clave}: descargando zonas y población...")
+        datos = funcion()
+        (salida / f"{clave}.json").write_text(json.dumps(datos, ensure_ascii=False, allow_nan=False),
+                                              encoding="utf-8")
+        conteo = defaultdict(int)
+        for f in datos["features"]:
+            conteo[f["properties"]["nivel"]] += 1
+        print(f"  {len(datos['features'])} zonas | {dict(conteo)}")
 
 
 if __name__ == "__main__":

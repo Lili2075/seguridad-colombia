@@ -68,3 +68,13 @@ def test_ciudad_localidad_sin_reportes_queda_sin_datos():
     assert zonas[1]["nivel"] == "rojo"
     assert zonas[1]["indice"] > zonas[0]["indice"]
     assert zonas[2]["nivel"] == "sin_datos"
+
+
+def test_limites_une_tramos_en_un_anillo_cerrado():
+    from etl.limites_osm import _unir_anillos
+    # Cuadrado partido en tres tramos, uno de ellos al revés
+    tramos = [[(0, 0), (1, 0)], [(1, 1), (1, 0)], [(1, 1), (0, 1), (0, 0)]]
+    anillos = _unir_anillos(tramos)
+    assert len(anillos) == 1
+    assert anillos[0][0] == anillos[0][-1]
+    assert set(anillos[0]) == {(0, 0), (1, 0), (1, 1), (0, 1)}

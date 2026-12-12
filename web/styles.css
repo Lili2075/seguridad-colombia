@@ -145,3 +145,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   #leyenda { top: 56px; bottom: auto; font-size: 13px; }
   body.panel-abierto .btn-flotante, body.panel-abierto #leyenda { display: none; }
 }
+
+/* Barrios con más denuncias (detalle de ciudad) */
+.barrios { margin: 4px 0 8px; padding-left: 22px; }
+.barrios li { margin: 2px 0; }
+.barrios small { color: var(--suave); }

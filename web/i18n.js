@@ -31,7 +31,9 @@ const TEXTOS = {
     geoError: "No pudimos obtener tu ubicación. Revisa el permiso de ubicación.",
     geoOutside: "Parece que estás fuera de Colombia. Mostramos el municipio más cercano.",
     plusBeta: "Plus · gratis en beta",
-    zoomHint: "Acércate a Bogotá para ver el detalle por localidad",
+    zoomHint: (c) => `Acércate a ${c} para ver el detalle por zona`,
+    night: (p) => `${p} % de estos delitos ocurre de noche (6 p. m. – 6 a. m.).`,
+    topBarrios: "Barrios con más denuncias",
     crimes: { homicidio: "Homicidio", secuestro: "Secuestro", lesiones: "Lesiones personales", hurto_personas: "Hurto a personas" },
     sosTitle: "¿Necesitas ayuda?",
     call123: "Llamar al 123", call123Sub: "Línea de emergencias de Colombia: policía, ambulancia y bomberos.",
@@ -52,7 +54,7 @@ const TEXTOS = {
     plusTitle: "Viaja con todo Tranqui",
     plusFeatures: ["Detalle por localidad y barrio en las ciudades principales", "Alertas al entrar a una zona roja", "Rutas seguras a pie y modo sin internet", "“Avísame si no llego”"],
     pass7: "Pase 7 días", pass30: "Pase 30 días", year: "Anual", best: "El más elegido",
-    waitlist: "Unirme a la lista de espera", soon: "Muy pronto. Durante la beta, el detalle de Bogotá es gratis.",
+    waitlist: "Unirme a la lista de espera", soon: "Muy pronto. Durante la beta, el detalle de Bogotá y Bucaramanga es gratis.",
     hostCta: "¿Tienes un hostal, hotel o Airbnb?", hostSub: "Tus huéspedes pueden recibir Plus gratis con tu QR de bienvenida.",
     disclaimer: "Tranqui es una guía basada en datos oficiales; no garantiza la seguridad de ningún lugar.",
     infoHtml: (m, crimes) => `
@@ -63,7 +65,7 @@ const TEXTOS = {
         <li>Los municipios pequeños se ajustan hacia el promedio nacional, para que un solo caso no los pinte de rojo.</li>
         <li>Cada delito se compara con la tasa nacional y se combina con estos pesos: ${Object.entries(m.delitos).map(([k, d]) => `${crimes[k]} ×${d.peso}`).join(", ")}.</li>
         <li><b>Verde</b>: menos de ${m.umbrales.indice_amarillo}× el promedio. <b>Amarillo</b>: de ${m.umbrales.indice_amarillo}× a ${m.umbrales.indice_rojo}×. <b>Rojo</b>: ${m.umbrales.indice_rojo}× o más, o homicidio ≥ ${m.umbrales.tasa_homicidio_rojo} por 100 mil.</li>
-        <li>En Bogotá, cada localidad se compara con el promedio de la ciudad (Secretaría de Seguridad de Bogotá).</li>
+        <li>En Bogotá (por localidad) y Bucaramanga (por comuna), cada zona se compara con el promedio de su ciudad, con datos de las alcaldías.</li>
       </ol>
       <p><b>Importante:</b> esto es una guía, no una garantía. Muchos delitos no se denuncian.</p>`,
   },
@@ -86,7 +88,9 @@ const TEXTOS = {
     geoError: "We could not get your location. Check that location permission is enabled.",
     geoOutside: "You seem to be outside Colombia. Showing the closest town.",
     plusBeta: "Plus · free during beta",
-    zoomHint: "Zoom into Bogotá to see each district",
+    zoomHint: (c) => `Zoom into ${c} to see each area`,
+    night: (p) => `${p}% of these crimes happen at night (6 pm – 6 am).`,
+    topBarrios: "Neighborhoods with the most reports",
     crimes: { homicidio: "Homicide", secuestro: "Kidnapping", lesiones: "Assault", hurto_personas: "Robbery / theft" },
     sosTitle: "Need help?",
     call123: "Call 123", call123Sub: "Colombia's emergency line: police, ambulance and fire.",
@@ -107,7 +111,7 @@ const TEXTOS = {
     plusTitle: "Travel with all of Tranqui",
     plusFeatures: ["District and neighborhood detail in major cities", "Alerts when entering a red zone", "Safe walking routes and offline mode", "“Check on me”"],
     pass7: "7-day pass", pass30: "30-day pass", year: "Yearly", best: "Most popular",
-    waitlist: "Join the waitlist", soon: "Coming soon. During the beta, Bogotá detail is free.",
+    waitlist: "Join the waitlist", soon: "Coming soon. During the beta, Bogotá and Bucaramanga detail is free.",
     hostCta: "Do you run a hostel, hotel or Airbnb?", hostSub: "Your guests can get Plus for free with your welcome QR.",
     disclaimer: "Tranqui is a guide based on official data; it does not guarantee the safety of any place.",
     infoHtml: (m, crimes) => `
@@ -118,7 +122,7 @@ const TEXTOS = {
         <li>Small towns are adjusted toward the national average, so one single case does not turn them red.</li>
         <li>Each crime is compared with the national rate and combined with these weights: ${Object.entries(m.delitos).map(([k, d]) => `${crimes[k]} ×${d.peso}`).join(", ")}.</li>
         <li><b>Green</b>: below ${m.umbrales.indice_amarillo}× the average. <b>Yellow</b>: ${m.umbrales.indice_amarillo}× to ${m.umbrales.indice_rojo}×. <b>Red</b>: ${m.umbrales.indice_rojo}× or more, or homicide ≥ ${m.umbrales.tasa_homicidio_rojo} per 100k.</li>
-        <li>In Bogotá, each district (localidad) is compared with the city average (Bogotá Security Secretariat).</li>
+        <li>In Bogotá (by localidad) and Bucaramanga (by comuna), each area is compared with its city average, using city government data.</li>
       </ol>
       <p><b>Important:</b> this is a guide, not a guarantee. Many crimes are never reported.</p>`,
   },
@@ -141,7 +145,9 @@ const TEXTOS = {
     geoError: "Não foi possível obter sua localização. Verifique a permissão de localização.",
     geoOutside: "Parece que você está fora da Colômbia. Mostramos o município mais próximo.",
     plusBeta: "Plus · grátis no beta",
-    zoomHint: "Aproxime em Bogotá para ver cada localidade",
+    zoomHint: (c) => `Aproxime em ${c} para ver cada zona`,
+    night: (p) => `${p}% desses crimes acontecem à noite (18h – 6h).`,
+    topBarrios: "Bairros com mais denúncias",
     crimes: { homicidio: "Homicídio", secuestro: "Sequestro", lesiones: "Agressão", hurto_personas: "Roubo / furto" },
     sosTitle: "Precisa de ajuda?",
     call123: "Ligar para 123", call123Sub: "Linha de emergência da Colômbia: polícia, ambulância e bombeiros.",
@@ -162,7 +168,7 @@ const TEXTOS = {
     plusTitle: "Viaje com todo o Tranqui",
     plusFeatures: ["Detalhe por localidade e bairro nas principais cidades", "Alertas ao entrar em zona vermelha", "Rotas seguras a pé e modo offline", "“Me avise se eu não chegar”"],
     pass7: "Passe 7 dias", pass30: "Passe 30 dias", year: "Anual", best: "O mais escolhido",
-    waitlist: "Entrar na lista de espera", soon: "Em breve. Durante o beta, o detalhe de Bogotá é grátis.",
+    waitlist: "Entrar na lista de espera", soon: "Em breve. Durante o beta, o detalhe de Bogotá e Bucaramanga é grátis.",
     hostCta: "Você tem hostel, hotel ou Airbnb?", hostSub: "Seus hóspedes podem receber Plus grátis com seu QR de boas-vindas.",
     disclaimer: "Tranqui é um guia baseado em dados oficiais; não garante a segurança de nenhum lugar.",
     infoHtml: (m, crimes) => `
@@ -173,7 +179,7 @@ const TEXTOS = {
         <li>Municípios pequenos são ajustados em direção à média nacional, para que um único caso não os deixe vermelhos.</li>
         <li>Cada crime é comparado com a taxa nacional e combinado com estes pesos: ${Object.entries(m.delitos).map(([k, d]) => `${crimes[k]} ×${d.peso}`).join(", ")}.</li>
         <li><b>Verde</b>: abaixo de ${m.umbrales.indice_amarillo}× a média. <b>Amarelo</b>: de ${m.umbrales.indice_amarillo}× a ${m.umbrales.indice_rojo}×. <b>Vermelho</b>: ${m.umbrales.indice_rojo}× ou mais, ou homicídios ≥ ${m.umbrales.tasa_homicidio_rojo} por 100 mil.</li>
-        <li>Em Bogotá, cada localidade é comparada com a média da cidade (Secretaria de Segurança de Bogotá).</li>
+        <li>Em Bogotá (por localidade) e Bucaramanga (por comuna), cada zona é comparada com a média da sua cidade, com dados das prefeituras.</li>
       </ol>
       <p><b>Importante:</b> é um guia, não uma garantia. Muitos crimes não são denunciados.</p>`,
   },
@@ -196,7 +202,9 @@ const TEXTOS = {
     geoError: "Impossible d'obtenir votre position. Vérifiez l'autorisation de localisation.",
     geoOutside: "Vous semblez être hors de Colombie. Nous affichons la commune la plus proche.",
     plusBeta: "Plus · gratuit pendant la bêta",
-    zoomHint: "Zoomez sur Bogotá pour voir chaque arrondissement",
+    zoomHint: (c) => `Zoomez sur ${c} pour voir chaque quartier`,
+    night: (p) => `${p} % de ces délits ont lieu la nuit (18 h – 6 h).`,
+    topBarrios: "Quartiers avec le plus de plaintes",
     crimes: { homicidio: "Homicide", secuestro: "Enlèvement", lesiones: "Agression", hurto_personas: "Vol / vol à l'arraché" },
     sosTitle: "Besoin d'aide ?",
     call123: "Appeler le 123", call123Sub: "Numéro d'urgence en Colombie : police, ambulance et pompiers.",
@@ -217,7 +225,7 @@ const TEXTOS = {
     plusTitle: "Voyagez avec tout Tranqui",
     plusFeatures: ["Détail par arrondissement et quartier dans les grandes villes", "Alertes en entrant dans une zone rouge", "Itinéraires sûrs à pied et mode hors ligne", "« Prévenez si je n'arrive pas »"],
     pass7: "Pass 7 jours", pass30: "Pass 30 jours", year: "Annuel", best: "Le plus choisi",
-    waitlist: "Rejoindre la liste d'attente", soon: "Bientôt. Pendant la bêta, le détail de Bogotá est gratuit.",
+    waitlist: "Rejoindre la liste d'attente", soon: "Bientôt. Pendant la bêta, le détail de Bogotá et Bucaramanga est gratuit.",
     hostCta: "Vous gérez une auberge, un hôtel ou un Airbnb ?", hostSub: "Vos clients peuvent recevoir Plus gratuitement avec votre QR d'accueil.",
     disclaimer: "Tranqui est un guide basé sur des données officielles ; il ne garantit la sécurité d'aucun lieu.",
     infoHtml: (m, crimes) => `
@@ -228,7 +236,7 @@ const TEXTOS = {
         <li>Les petites communes sont ajustées vers la moyenne nationale, pour qu'un seul cas ne les rende pas rouges.</li>
         <li>Chaque délit est comparé au taux national et combiné avec ces poids : ${Object.entries(m.delitos).map(([k, d]) => `${crimes[k]} ×${d.peso}`).join(", ")}.</li>
         <li><b>Vert</b> : moins de ${m.umbrales.indice_amarillo}× la moyenne. <b>Jaune</b> : de ${m.umbrales.indice_amarillo}× à ${m.umbrales.indice_rojo}×. <b>Rouge</b> : ${m.umbrales.indice_rojo}× ou plus, ou homicides ≥ ${m.umbrales.tasa_homicidio_rojo} pour 100 000.</li>
-        <li>À Bogotá, chaque arrondissement (localidad) est comparé à la moyenne de la ville (Secrétariat à la sécurité de Bogotá).</li>
+        <li>À Bogotá (par localidad) et Bucaramanga (par comuna), chaque zone est comparée à la moyenne de sa ville, avec les données des mairies.</li>
       </ol>
       <p><b>Important :</b> c'est un guide, pas une garantie. Beaucoup de délits ne sont jamais signalés.</p>`,
   },
