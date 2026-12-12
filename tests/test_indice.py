@@ -78,3 +78,9 @@ def test_limites_une_tramos_en_un_anillo_cerrado():
     assert len(anillos) == 1
     assert anillos[0][0] == anillos[0][-1]
     assert set(anillos[0]) == {(0, 0), (1, 0), (1, 1), (0, 1)}
+
+
+def test_coordenadas_con_coma_decimal():
+    import pandas as pd
+    from etl.fuentes import _numero_coma
+    assert _numero_coma(pd.Series(["-75,523505", "5,261945", "4.6"])).tolist() == [-75.523505, 5.261945, 4.6]

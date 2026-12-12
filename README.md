@@ -204,7 +204,8 @@ Documentación oficial de SoQL: https://dev.socrata.com/docs/queries/
 | Secuestro | `d7zw-hpf4` | MinDefensa / Policía | fecha_hecho, cod_muni, tipo_delito, cantidad |
 | Lesiones personales | `jr6v-i33g` | MinDefensa / Policía | fecha_hecho, cod_muni, cantidad |
 | Hurto a personas | `4rxi-8m8d` | MinDefensa / Policía | fecha_hecho, cod_muni, cantidad |
-| Coordenadas municipios | `kqut-4h4r` | MinTIC (DIVIPOLA) | divipola_municipio, latitud, longitud |
+| Ubicación de cabeceras | `xaxy-8nri` | DANE (DIVIPOLA) | codigo_municipio, tipo_centro_poblado ('CM'), latitud, longitud |
+| Lista de municipios (y respaldo de ubicación) | `kqut-4h4r` | MinTIC (DIVIPOLA) | divipola_municipio, latitud, longitud |
 | Población | Excel del DANE | DANE, proyecciones 2020‑2035 | MPIO, AÑO, Población |
 | Delitos Bucaramanga | `x46e-abhz` | Alcaldía de Bucaramanga | fecha_hecho, num_com, barrios_hecho, rango_horario, delito_solo |
 | Población Bucaramanga | `kn95-8dei` | Alcaldía de Bucaramanga | a_o, comunas_poligonos, barrio_poligono, personas |

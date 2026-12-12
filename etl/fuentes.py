@@ -66,8 +66,17 @@ def delitos_por_municipio(dataset_id: str, desde: date, hasta: date) -> pd.DataF
     return df
 
 
+def _numero_coma(serie: pd.Series) -> pd.Series:
+    """El DANE publica decimales con coma ("-75,523505")."""
+    return pd.to_numeric(serie.astype(str).str.replace(",", ".", regex=False), errors="coerce")
+
+
 def coordenadas_municipios() -> pd.DataFrame:
-    """Centroide oficial (lat/lon) de cada municipio según DIVIPOLA."""
+    """Ubicación (lat/lon) de la cabecera de cada municipio.
+
+    Nombres y lista de municipios: kqut-4h4r. Coordenadas: cabecera municipal del DANE
+    (xaxy-8nri); si un municipio no la tiene, se deja el centro del territorio de kqut-4h4r.
+    """
     filas = socrata(config.DATASET_COORDENADAS, {
         "$select": "divipola_municipio, municipio, departamento, "
                    "max(latitud_municipio) as lat, max(longitud_municipio) as lon",
@@ -77,7 +86,23 @@ def coordenadas_municipios() -> pd.DataFrame:
     df["cod_muni"] = df["cod_muni"].astype(str).str.zfill(5)
     df["lat"] = pd.to_numeric(df["lat"], errors="coerce")
     df["lon"] = pd.to_numeric(df["lon"], errors="coerce")
-    df = df.dropna(subset=["lat", "lon"]).drop_duplicates("cod_muni")
+    df = df.drop_duplicates("cod_muni")
+
+    cab = pd.DataFrame(socrata(config.DATASET_CABECERAS, {
+        "$select": "codigo_municipio, latitud, longitud",
+        "$where": "tipo_centro_poblado in ('CM','ANM')",
+    }), columns=["codigo_municipio", "latitud", "longitud"])
+    cab["cod_muni"] = cab["codigo_municipio"].astype(str).str.zfill(5)
+    cab["lat_cab"] = _numero_coma(cab["latitud"])
+    cab["lon_cab"] = _numero_coma(cab["longitud"])
+    cab = cab.dropna(subset=["lat_cab", "lon_cab"]).drop_duplicates("cod_muni")
+
+    df = df.merge(cab[["cod_muni", "lat_cab", "lon_cab"]], on="cod_muni", how="left")
+    usa_cabecera = df["lat_cab"].notna()
+    df.loc[usa_cabecera, "lat"] = df.loc[usa_cabecera, "lat_cab"]
+    df.loc[usa_cabecera, "lon"] = df.loc[usa_cabecera, "lon_cab"]
+    print(f"  {int(usa_cabecera.sum())} en su cabecera (DANE), {int((~usa_cabecera).sum())} con el centro del territorio")
+    df = df.dropna(subset=["lat", "lon"])
     return df[["cod_muni", "municipio", "departamento", "lat", "lon"]]
 
 

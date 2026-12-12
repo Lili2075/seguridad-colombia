@@ -50,7 +50,12 @@ DELITOS = {
     },
 }
 
-# Coordenadas oficiales de cada municipio (DIVIPOLA, MinTIC).
+# Ubicación de cada municipio en el mapa:
+# - Principal: cabecera municipal (el casco urbano) del DIVIPOLA del DANE (xaxy-8nri),
+#   tipo_centro_poblado 'CM' (cabecera) o 'ANM' (área no municipalizada).
+# - Respaldo: kqut-4h4r (MinTIC). Sus coordenadas son el centro del territorio, que en
+#   municipios grandes queda lejos del pueblo (Leticia ~75 km); solo se usa si falta la cabecera.
+DATASET_CABECERAS = "xaxy-8nri"
 DATASET_COORDENADAS = "kqut-4h4r"
 
 # Proyecciones de población municipal del DANE (post COVID-19, 2020-2035).
