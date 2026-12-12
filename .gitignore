@@ -7,3 +7,7 @@ data/raw/*
 # La población del DANE se guarda en el repositorio: cambia poco y así
 # la actualización automática no depende de que el sitio del DANE responda.
 !data/raw/dane_poblacion_municipal.xlsx
+
+# Archivos de RStudio
+.Rhistory
+.Rproj.user/
